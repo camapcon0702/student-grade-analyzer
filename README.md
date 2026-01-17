@@ -87,6 +87,6 @@ MIT
 
 
 ---
-<div align="right">
+<div align="center">
 ©2026 - Lê Văn Quý
 </div>
