@@ -1,0 +1,1006 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Phân Tích Bảng Điểm Sinh Viên</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <style>
+        [x-cloak] { display: none !important; }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen py-8">
+    <div x-data="gradeCalculator()" class="container mx-auto px-4 max-w-7xl">
+        <!-- Header -->
+        <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+            <h1 class="text-3xl font-bold text-gray-800 mb-2">Phân Tích Bảng Điểm Sinh Viên</h1>
+            <p class="text-gray-600">Upload file HTML bảng điểm để tính toán GPA và tổng tín chỉ</p>
+        </div>
+
+        <!-- Hướng dẫn sử dụng -->
+        <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+            <button 
+                @click="showGuide = !showGuide"
+                class="w-full flex items-center justify-between text-left"
+            >
+                <h2 class="text-xl font-semibold text-gray-800">📖 Hướng Dẫn Sử Dụng</h2>
+                <svg 
+                    :class="showGuide ? 'transform rotate-180' : ''"
+                    class="w-5 h-5 text-gray-600 transition-transform duration-200"
+                    fill="none" 
+                    stroke="currentColor" 
+                    viewBox="0 0 24 24"
+                >
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                </svg>
+            </button>
+            
+            <div x-show="showGuide" 
+                 x-transition:enter="transition ease-out duration-200"
+                 x-transition:enter-start="opacity-0 transform -translate-y-2"
+                 x-transition:enter-end="opacity-100 transform translate-y-0"
+                 x-transition:leave="transition ease-in duration-150"
+                 x-transition:leave-start="opacity-100 transform translate-y-0"
+                 x-transition:leave-end="opacity-0 transform -translate-y-2"
+                 class="mt-4 space-y-4 text-gray-700">
+                <div>
+                    <h3 class="font-semibold text-gray-800 mb-2">Cách lấy file HTML bảng điểm:</h3>
+                    <ol class="list-decimal list-inside space-y-2 ml-4">
+                        <li>Truy cập trang <a href="https://qldt.ute.udn.vn/" target="_blank" class="text-blue-600 hover:text-blue-800 underline font-medium">Quản lý đào tạo</a></li>
+                        <li>Đăng nhập vào hệ thống</li>
+                        <li>Vào mục <strong>Xem kết quả học tập</strong></li>
+                        <li>Nhấn <kbd class="px-2 py-1 bg-gray-100 border border-gray-300 rounded text-sm">Ctrl + S</kbd> để lưu file HTML</li>
+                        <li>Upload file HTML vừa lưu vào ứng dụng này để sử dụng</li>
+                    </ol>
+                </div>
+                
+                <div>
+                    <h3 class="font-semibold text-gray-800 mb-2">Các chức năng chính:</h3>
+                    <ul class="list-disc list-inside space-y-2 ml-4">
+                        <li><strong>Upload và Parse File HTML:</strong> Tự động đọc và phân tích dữ liệu từ file HTML bảng điểm</li>
+                        <li><strong>Hiển thị Bảng Điểm:</strong> Xem đầy đủ thông tin môn học với các cột: Mã HP, Tên học phần, Số tín chỉ, Điểm chữ, Điểm hệ 4, Học kỳ</li>
+                        <li><strong>Tính Toán GPA:</strong> Tự động tính GPA hệ 4 và tổng số tín chỉ (cập nhật realtime)</li>
+                        <li><strong>Filter theo Học Kỳ:</strong> Lọc và xem thống kê theo từng học kỳ cụ thể</li>
+                        <li><strong>Include/Exclude:</strong> Bật/tắt từng môn học hoặc từng học kỳ để tính toán</li>
+                        <li><strong>Include/Exclude Môn GDTC:</strong> Tùy chọn tính hoặc không tính môn Giáo dục thể chất</li>
+                        <li><strong>Chỉnh Sửa Môn Học:</strong> Sửa tên môn, số tín chỉ, điểm hệ 10 hoặc điểm chữ</li>
+                        <li><strong>Thêm Môn Học Mới:</strong> Thêm môn học thủ công để tính toán, giả định kết quả môn học</li>
+                        <li><strong>Xóa Môn Học:</strong> Xóa môn học khỏi danh sách</li>
+                        <li><strong>Quy Đổi Điểm:</strong> Tự động quy đổi điểm hệ 10 sang điểm chữ (A/B/C/D/F) và điểm hệ 4</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <!-- Upload Section -->
+        <div class="bg-white rounded-lg shadow-md p-6 mb-6">
+            <h2 class="text-xl font-semibold text-gray-800 mb-4">Upload File HTML</h2>
+            <div class="flex items-center gap-4">
+                <input 
+                    type="file" 
+                    accept=".html"
+                    @change="handleFileUpload($event)"
+                    class="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"
+                />
+                <button 
+                    @click="resetData()"
+                    class="px-4 py-2 bg-gray-200 text-gray-700 rounded-md hover:bg-gray-300 transition"
+                >
+                    Reset
+                </button>
+            </div>
+            <p x-show="error" class="mt-2 text-red-600 text-sm" x-text="error"></p>
+        </div>
+
+        <!-- Summary Section - Fixed on top -->
+        <div x-show="courses.length > 0" 
+             class="bg-white rounded-lg shadow-md p-6 mb-6 sticky top-4 z-40">
+            <h2 class="text-xl font-semibold text-gray-800 mb-4">
+                <span x-show="!filterSemester">Tổng Kết</span>
+                <span x-show="filterSemester">Tổng Kết - Học Kỳ: <span x-text="filterSemester"></span></span>
+            </h2>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div class="bg-blue-50 p-4 rounded-lg">
+                    <p class="text-sm text-gray-600 mb-1">Tổng Số Tín Chỉ</p>
+                    <p class="text-2xl font-bold text-blue-700" x-text="displayedTotalCredits"></p>
+                </div>
+                <div class="bg-green-50 p-4 rounded-lg">
+                    <p class="text-sm text-gray-600 mb-1">GPA (Hệ 4)</p>
+                    <p class="text-2xl font-bold text-green-700" x-text="displayedGPA.toFixed(2)"></p>
+                </div>
+                <div class="bg-purple-50 p-4 rounded-lg">
+                    <p class="text-sm text-gray-600 mb-1">Số Môn Học</p>
+                    <p class="text-2xl font-bold text-purple-700" x-text="displayedCoursesCount"></p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Filter & Add Course Section -->
+        <div x-show="courses.length > 0" class="bg-white rounded-lg shadow-md p-6 mb-6">
+            <div class="flex flex-col md:flex-row gap-4 items-start md:items-center justify-between mb-4">
+                <div class="flex flex-col gap-4 flex-1">
+                    <div class="flex items-center gap-4">
+                        <label class="text-sm font-medium text-gray-700">Lọc theo học kỳ:</label>
+                        <select 
+                            @change="filterSemester = $event.target.value"
+                            x-model="filterSemester"
+                            class="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        >
+                            <option value="">Tất cả học kỳ</option>
+                            <template x-for="sem in uniqueSemesters" :key="sem">
+                                <option :value="sem" x-text="sem"></option>
+                            </template>
+                        </select>
+                    </div>
+                    <!-- Include/Exclude Semesters -->
+                    <div class="flex flex-wrap items-center gap-2">
+                        <label class="text-sm font-medium text-gray-700">Bao gồm kỳ:</label>
+                        <template x-for="sem in uniqueSemesters" :key="sem">
+                            <label class="flex items-center gap-1 px-3 py-1 bg-gray-100 rounded-md cursor-pointer hover:bg-gray-200">
+                                <input 
+                                    type="checkbox"
+                                    :checked="activeSemesters[sem] !== false"
+                                    @change="activeSemesters[sem] = $event.target.checked"
+                                    class="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                                />
+                                <span class="text-sm text-gray-700" x-text="sem"></span>
+                            </label>
+                        </template>
+                    </div>
+                    <!-- Include/Exclude GDTC Courses -->
+                    <div class="flex items-center gap-2">
+                        <label class="flex items-center gap-1 px-3 py-1 bg-gray-100 rounded-md cursor-pointer hover:bg-gray-200">
+                            <input 
+                                type="checkbox"
+                                x-model="includeGDTC"
+                                class="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                            />
+                            <span class="text-sm text-gray-700">Bao gồm môn GDTC (Giáo dục thể chất)</span>
+                        </label>
+                    </div>
+                </div>
+                <button 
+                    @click="showAddForm = !showAddForm"
+                    class="px-4 py-2 bg-green-500 text-white rounded-md hover:bg-green-600 transition"
+                >
+                    <span x-show="!showAddForm">+ Thêm Môn Học</span>
+                    <span x-show="showAddForm">Đóng Form</span>
+                </button>
+            </div>
+
+            <!-- Add Course Form -->
+            <div x-show="showAddForm" class="border-t pt-4 mt-4">
+                <h3 class="text-lg font-semibold text-gray-800 mb-4">Thêm Môn Học Mới</h3>
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Tên học phần</label>
+                        <input 
+                            type="text"
+                            x-model="newCourse.courseName"
+                            class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            placeholder="Nhập tên học phần"
+                        />
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">
+                            Số tín chỉ <span class="text-red-500">*</span>
+                        </label>
+                        <input 
+                            type="number"
+                            x-model.number="newCourse.credits"
+                            min="0"
+                            step="0.5"
+                            required
+                            :class="{
+                                'w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500': true,
+                                'border-red-500': addFormError.credits,
+                                'border-gray-300': !addFormError.credits
+                            }"
+                            placeholder="Nhập số tín chỉ"
+                        />
+                        <p x-show="addFormError.credits" class="mt-1 text-xs text-red-600" x-text="addFormError.credits"></p>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">
+                            Điểm chữ <span class="text-red-500">*</span>
+                        </label>
+                        <select 
+                            x-model="newCourse.letterGrade"
+                            required
+                            :class="{
+                                'w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500': true,
+                                'border-red-500': addFormError.letterGrade,
+                                'border-gray-300': !addFormError.letterGrade
+                            }"
+                        >
+                            <option value="">Chọn điểm</option>
+                            <option value="A">A</option>
+                            <option value="B">B</option>
+                            <option value="C">C</option>
+                            <option value="D">D</option>
+                            <option value="F">F</option>
+                        </select>
+                        <p x-show="addFormError.letterGrade" class="mt-1 text-xs text-red-600" x-text="addFormError.letterGrade"></p>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Học kỳ</label>
+                        <input 
+                            type="text"
+                            x-model="newCourse.semester"
+                            class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            placeholder="VD: 122"
+                        />
+                    </div>
+                </div>
+                <!-- Error message -->
+                <div x-show="addFormError.general" class="mt-3 p-3 bg-red-50 border border-red-200 rounded-md">
+                    <p class="text-sm text-red-600" x-text="addFormError.general"></p>
+                </div>
+                <button 
+                    @click="addNewCourse()"
+                    class="mt-4 px-6 py-2 bg-blue-500 text-white rounded-md hover:bg-blue-600 transition"
+                >
+                    Thêm Môn Học
+                </button>
+            </div>
+        </div>
+
+        <!-- Table Section -->
+        <div x-show="courses.length > 0" class="bg-white rounded-lg shadow-md p-6 overflow-x-auto">
+            <h2 class="text-xl font-semibold text-gray-800 mb-4">Bảng Điểm</h2>
+            <table class="min-w-full divide-y divide-gray-200">
+                <thead class="bg-gray-50">
+                    <tr>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                            <input 
+                                type="checkbox"
+                                @change="toggleAll($event.target.checked)"
+                                :checked="allCoursesActive"
+                                class="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                            />
+                        </th>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Mã HP</th>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Lớp HP</th>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Tên học phần</th>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Số TC</th>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ĐTK</th>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Đ.chữ</th>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Điểm hệ 4</th>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Học kỳ</th>
+                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody class="bg-white divide-y divide-gray-200">
+                    <template x-for="(course, index) in filteredCourses" :key="course.id || index">
+                        <tr :class="course.active ? '' : 'opacity-50 bg-gray-50'">
+                            <td class="px-4 py-3 whitespace-nowrap">
+                                <input 
+                                    type="checkbox"
+                                    x-model="course.active"
+                                    class="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                                />
+                            </td>
+                            <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-900" x-text="course.courseCode || '-'"></td>
+                            <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-900" x-text="course.classCode || '-'"></td>
+                            <td class="px-4 py-3 text-sm text-gray-900" x-text="course.courseName"></td>
+                            <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-900" x-text="course.credits"></td>
+                            <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-900" x-text="course.score10 !== null ? course.score10.toFixed(1) : '-'"></td>
+                            <td class="px-4 py-3 whitespace-nowrap text-sm font-medium" 
+                                :class="{
+                                    'text-green-600': course.letterGrade === 'A',
+                                    'text-blue-600': course.letterGrade === 'B',
+                                    'text-yellow-600': course.letterGrade === 'C',
+                                    'text-orange-600': course.letterGrade === 'D',
+                                    'text-red-600': course.letterGrade === 'F'
+                                }"
+                                x-text="course.letterGrade || '-'"></td>
+                            <td class="px-4 py-3 whitespace-nowrap text-sm font-semibold" 
+                                :class="{
+                                    'text-green-600': course.gradePoint >= 3.5,
+                                    'text-blue-600': course.gradePoint >= 2.5 && course.gradePoint < 3.5,
+                                    'text-yellow-600': course.gradePoint >= 1.5 && course.gradePoint < 2.5,
+                                    'text-orange-600': course.gradePoint >= 0.5 && course.gradePoint < 1.5,
+                                    'text-red-600': course.gradePoint < 0.5
+                                }"
+                                x-text="course.gradePoint !== null ? course.gradePoint.toFixed(2) : '-'"></td>
+                            <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-900" x-text="course.semester || '-'"></td>
+                            <td class="px-4 py-3 whitespace-nowrap text-sm">
+                                <div class="flex gap-2">
+                                    <button 
+                                        @click="openEditModal(course)"
+                                        class="px-3 py-1 bg-blue-500 text-white rounded-md hover:bg-blue-600 transition text-xs"
+                                    >
+                                        Sửa
+                                    </button>
+                                    <button 
+                                        @click="deleteCourse(course)"
+                                        class="px-3 py-1 bg-red-500 text-white rounded-md hover:bg-red-600 transition text-xs"
+                                    >
+                                        Xóa
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    </template>
+                </tbody>
+            </table>
+            <p x-show="filteredCourses.length === 0" class="text-center text-gray-500 py-4">
+                Không có môn học nào phù hợp với bộ lọc
+            </p>
+        </div>
+
+        <!-- Empty State -->
+        <div x-show="courses.length === 0" class="bg-white rounded-lg shadow-md p-12 text-center">
+            <svg class="mx-auto h-12 w-12 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+            </svg>
+            <h3 class="mt-2 text-sm font-medium text-gray-900">Chưa có dữ liệu</h3>
+            <p class="mt-1 text-sm text-gray-500">Hãy upload file HTML bảng điểm để bắt đầu</p>
+        </div>
+
+        <!-- Edit Course Modal -->
+        <div x-show="showEditModal" 
+             x-cloak
+             class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50"
+             @click.self="closeEditModal()"
+        >
+            <div class="bg-white rounded-lg shadow-xl p-6 max-w-md w-full mx-4 max-h-[90vh] overflow-y-auto">
+                <h3 class="text-xl font-semibold text-gray-800 mb-4">Chỉnh Sửa Môn Học</h3>
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Tên học phần</label>
+                        <input 
+                            type="text"
+                            x-model="editForm.courseName"
+                            class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            placeholder="Nhập tên học phần"
+                        />
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Số tín chỉ</label>
+                        <input 
+                            type="number"
+                            x-model.number="editForm.credits"
+                            min="0"
+                            step="0.5"
+                            class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            placeholder="0"
+                        />
+                    </div>
+                    <div class="border-t pt-4">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Điểm</label>
+                        <div class="space-y-3">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Điểm hệ 10 (0-10)</label>
+                                <input 
+                                    type="number"
+                                    x-model.number="editForm.score10"
+                                    min="0"
+                                    max="10"
+                                    step="0.1"
+                                    @input="updateGradeFromScore10()"
+                                    class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                    placeholder="Nhập điểm hệ 10"
+                                />
+                            </div>
+                            <div class="text-center text-gray-500 text-xs">hoặc</div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Điểm chữ</label>
+                                <select 
+                                    x-model="editForm.letterGrade"
+                                    @change="updateGradeFromLetter()"
+                                    class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                >
+                                    <option value="">Chọn điểm chữ</option>
+                                    <option value="A">A</option>
+                                    <option value="B">B</option>
+                                    <option value="C">C</option>
+                                    <option value="D">D</option>
+                                    <option value="F">F</option>
+                                </select>
+                            </div>
+                            <div class="bg-gray-50 p-3 rounded-md">
+                                <p class="text-sm text-gray-600">Điểm hệ 4: <span class="font-semibold" x-text="editForm.gradePoint !== null ? editForm.gradePoint.toFixed(2) : '-'"></span></p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="flex gap-3 mt-6">
+                    <button 
+                        @click="saveEdit()"
+                        class="flex-1 px-4 py-2 bg-blue-500 text-white rounded-md hover:bg-blue-600 transition"
+                    >
+                        Lưu
+                    </button>
+                    <button 
+                        @click="closeEditModal()"
+                        class="flex-1 px-4 py-2 bg-gray-200 text-gray-700 rounded-md hover:bg-gray-300 transition"
+                    >
+                        Hủy
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function gradeCalculator() {
+            return {
+                courses: [],
+                filterSemester: '',
+                activeSemesters: {}, // Track active semesters
+                includeGDTC: false, // Include/exclude GDTC courses
+                showGuide: false, // Show/hide guide
+                showAddForm: false,
+                showEditModal: false,
+                editingCourse: null,
+                error: '',
+                newCourse: {
+                    courseName: '',
+                    credits: 0,
+                    letterGrade: '',
+                    semester: ''
+                },
+                addFormError: {
+                    credits: '',
+                    letterGrade: '',
+                    general: ''
+                },
+                editForm: {
+                    courseName: '',
+                    credits: 0,
+                    score10: null,
+                    letterGrade: '',
+                    gradePoint: null
+                },
+
+                /**
+                 * Xử lý upload file HTML
+                 */
+                handleFileUpload(event) {
+                    const file = event.target.files[0];
+                    if (!file) return;
+
+                    this.error = '';
+                    const reader = new FileReader();
+                    
+                    reader.onload = (e) => {
+                        try {
+                            const htmlContent = e.target.result;
+                            this.parseHTML(htmlContent);
+                        } catch (error) {
+                            this.error = 'Lỗi khi đọc file: ' + error.message;
+                            console.error(error);
+                        }
+                    };
+
+                    reader.onerror = () => {
+                        this.error = 'Lỗi khi đọc file';
+                    };
+
+                    reader.readAsText(file);
+                },
+
+                /**
+                 * Parse HTML và extract dữ liệu từ table
+                 */
+                parseHTML(htmlContent) {
+                    try {
+                        const parser = new DOMParser();
+                        const doc = parser.parseFromString(htmlContent, 'text/html');
+                        
+                        // Tìm table đầu tiên
+                        const table = doc.querySelector('table');
+                        if (!table) {
+                            this.error = 'Không tìm thấy table trong file HTML';
+                            return;
+                        }
+
+                        // Tìm tất cả các dòng (tr), bỏ qua header
+                        const rows = table.querySelectorAll('tr');
+                        const parsedCourses = [];
+
+                        rows.forEach((row, index) => {
+                            const cells = row.querySelectorAll('td');
+                            
+                            // Bỏ qua dòng header hoặc dòng không đủ cột
+                            if (cells.length < 7) return;
+
+                            try {
+                                // Parse từng cột theo đúng thứ tự
+                                const courseCode = this.getTextContent(cells[0]).trim();
+                                const classCode = this.getTextContent(cells[1]).trim();
+                                const courseName = this.getTextContent(cells[2]).trim();
+                                const creditsStr = this.getTextContent(cells[3]).trim();
+                                const score10Str = this.getTextContent(cells[4]).trim();
+                                const letterGrade = this.getTextContent(cells[5]).trim().toUpperCase();
+                                const semester = this.getTextContent(cells[6]).trim();
+
+                                // Parse số tín chỉ
+                                const credits = parseFloat(creditsStr) || 0;
+
+                                // Parse điểm thang 10
+                                const score10 = score10Str ? parseFloat(score10Str) : null;
+
+                                // Quy đổi điểm chữ sang điểm số
+                                const gradePoint = this.letterGradeToPoint(letterGrade);
+
+                                // Chỉ thêm môn học nếu có tên học phần
+                                if (courseName) {
+                                    parsedCourses.push({
+                                        id: `course-${Date.now()}-${index}`,
+                                        courseCode: courseCode || '',
+                                        classCode: classCode || '',
+                                        courseName: courseName,
+                                        credits: credits,
+                                        score10: score10,
+                                        letterGrade: letterGrade || null,
+                                        gradePoint: gradePoint,
+                                        semester: semester || '',
+                                        active: true
+                                    });
+                                }
+                            } catch (err) {
+                                console.warn(`Lỗi parse dòng ${index}:`, err);
+                            }
+                        });
+
+                        if (parsedCourses.length === 0) {
+                            this.error = 'Không tìm thấy dữ liệu môn học trong table';
+                            return;
+                        }
+
+                        this.courses = parsedCourses;
+                        
+                        // Initialize active semesters (all active by default)
+                        this.initializeActiveSemesters();
+                    } catch (error) {
+                        this.error = 'Lỗi khi parse HTML: ' + error.message;
+                        console.error(error);
+                    }
+                },
+
+                /**
+                 * Lấy text content từ element, loại bỏ các thẻ con không cần thiết
+                 */
+                getTextContent(element) {
+                    if (!element) return '';
+                    
+                    // Clone element để không ảnh hưởng DOM gốc
+                    const clone = element.cloneNode(true);
+                    
+                    // Xóa các thẻ <i> và các thẻ khác không cần thiết
+                    clone.querySelectorAll('i, script, style').forEach(el => el.remove());
+                    
+                    return clone.textContent || clone.innerText || '';
+                },
+
+                /**
+                 * Quy đổi điểm chữ sang điểm số (hệ 4)
+                 */
+                letterGradeToPoint(letterGrade) {
+                    if (!letterGrade) return null;
+
+                    const gradeMap = {
+                        'A': 4,
+                        'B': 3,
+                        'C': 2,
+                        'D': 1,
+                        'F': 0
+                    };
+
+                    return gradeMap[letterGrade.toUpperCase()] ?? null;
+                },
+
+                /**
+                 * Quy đổi điểm hệ 10 sang điểm chữ
+                 * A: 8.5 - 10
+                 * B: 7.0 - 8.4
+                 * C: 5.5 - 6.9
+                 * D: 4.0 - 5.4
+                 * F: dưới 4.0
+                 */
+                score10ToLetterGrade(score10) {
+                    if (score10 === null || score10 === undefined) return null;
+                    
+                    if (score10 >= 8.5) return 'A';
+                    if (score10 >= 7.0) return 'B';
+                    if (score10 >= 5.5) return 'C';
+                    if (score10 >= 4.0) return 'D';
+                    return 'F';
+                },
+
+                /**
+                 * Lấy 2 số cuối của học kỳ để sắp xếp
+                 * Ví dụ: "122" -> "22", "222" -> "22", "123" -> "23", "223" -> "23"
+                 * "2021-2022.1" -> "21" (2 số cuối của chuỗi), "2021-2022.2" -> "22"
+                 */
+                getLastTwoDigits(semester) {
+                    if (!semester) return '00';
+                    // Lấy tất cả chữ số từ chuỗi
+                    const allDigits = semester.replace(/\D/g, '');
+                    if (allDigits.length === 0) return '00';
+                    // Lấy 2 số cuối cùng từ toàn bộ chuỗi số
+                    return allDigits.slice(-2).padStart(2, '0');
+                },
+
+                /**
+                 * Lấy danh sách học kỳ unique, sắp xếp theo 2 số cuối
+                 */
+                get uniqueSemesters() {
+                    const semesters = [...new Set(this.courses.map(c => c.semester).filter(s => s))];
+                    return semesters.sort((a, b) => {
+                        const lastTwoA = this.getLastTwoDigits(a);
+                        const lastTwoB = this.getLastTwoDigits(b);
+                        // Sắp xếp theo 2 số cuối
+                        if (lastTwoA !== lastTwoB) {
+                            return lastTwoA.localeCompare(lastTwoB);
+                        }
+                        // Nếu 2 số cuối giống nhau, sắp xếp theo thứ tự gốc
+                        return a.localeCompare(b);
+                    });
+                },
+
+                /**
+                 * Kiểm tra course có phải GDTC không
+                 */
+                isGDTCCourse(course) {
+                    if (!course.courseCode) return false;
+                    return course.courseCode.includes('GDTC');
+                },
+
+                /**
+                 * Lọc courses theo học kỳ, active semesters và GDTC
+                 */
+                get filteredCourses() {
+                    let filtered = this.courses;
+                    
+                    // Filter by selected semester
+                    if (this.filterSemester) {
+                        filtered = filtered.filter(c => c.semester === this.filterSemester);
+                    }
+                    
+                    // Filter by active semesters
+                    filtered = filtered.filter(c => {
+                        if (!c.semester) return true;
+                        return this.activeSemesters[c.semester] !== false;
+                    });
+                    
+                    // Filter GDTC courses
+                    filtered = filtered.filter(c => {
+                        if (this.isGDTCCourse(c)) {
+                            return this.includeGDTC;
+                        }
+                        return true;
+                    });
+                    
+                    return filtered;
+                },
+
+                /**
+                 * Lấy courses để tính toán (chỉ tính các môn active và trong active semesters)
+                 */
+                get coursesForCalculation() {
+                    return this.courses.filter(c => {
+                        // Phải active
+                        if (!c.active) return false;
+                        
+                        // Phải có điểm hợp lệ
+                        if (c.gradePoint === null) return false;
+                        
+                        // Semester phải active (nếu có semester)
+                        if (c.semester && this.activeSemesters[c.semester] === false) return false;
+                        
+                        // GDTC courses phải được include
+                        if (this.isGDTCCourse(c) && !this.includeGDTC) return false;
+                        
+                        return true;
+                    });
+                },
+
+                /**
+                 * Tính tổng số tín chỉ (chỉ tính các môn active và có gradePoint hợp lệ)
+                 */
+                get totalCredits() {
+                    return this.coursesForCalculation
+                        .reduce((sum, c) => sum + c.credits, 0);
+                },
+
+                /**
+                 * Tính GPA (hệ 4)
+                 */
+                get gpa() {
+                    const activeCourses = this.coursesForCalculation;
+                    
+                    if (activeCourses.length === 0) return 0;
+
+                    const totalPoints = activeCourses.reduce((sum, c) => {
+                        return sum + (c.credits * c.gradePoint);
+                    }, 0);
+
+                    const totalCreds = activeCourses.reduce((sum, c) => sum + c.credits, 0);
+
+                    return totalCreds > 0 ? totalPoints / totalCreds : 0;
+                },
+
+                /**
+                 * Đếm số môn học đang active
+                 */
+                get activeCoursesCount() {
+                    return this.coursesForCalculation.length;
+                },
+
+                /**
+                 * Tổng số tín chỉ hiển thị (theo filter)
+                 */
+                get displayedTotalCredits() {
+                    if (this.filterSemester) {
+                        return this.filteredCourses
+                            .filter(c => c.active && c.gradePoint !== null)
+                            .reduce((sum, c) => sum + c.credits, 0);
+                    }
+                    return this.totalCredits;
+                },
+
+                /**
+                 * GPA hiển thị (theo filter)
+                 */
+                get displayedGPA() {
+                    if (this.filterSemester) {
+                        const filteredActive = this.filteredCourses.filter(c => c.active && c.gradePoint !== null);
+                        if (filteredActive.length === 0) return 0;
+                        
+                        const totalPoints = filteredActive.reduce((sum, c) => sum + (c.credits * c.gradePoint), 0);
+                        const totalCreds = filteredActive.reduce((sum, c) => sum + c.credits, 0);
+                        return totalCreds > 0 ? totalPoints / totalCreds : 0;
+                    }
+                    return this.gpa;
+                },
+
+                /**
+                 * Số môn học hiển thị (theo filter)
+                 */
+                get displayedCoursesCount() {
+                    if (this.filterSemester) {
+                        return this.filteredCourses.filter(c => c.active && c.gradePoint !== null).length;
+                    }
+                    return this.activeCoursesCount;
+                },
+
+                /**
+                 * Kiểm tra tất cả courses có đang active không
+                 */
+                get allCoursesActive() {
+                    return this.filteredCourses.length > 0 && 
+                           this.filteredCourses.every(c => c.active);
+                },
+
+                /**
+                 * Toggle tất cả courses
+                 */
+                toggleAll(checked) {
+                    this.filteredCourses.forEach(course => {
+                        course.active = checked;
+                    });
+                },
+
+                /**
+                 * Thêm môn học mới
+                 */
+                addNewCourse() {
+                    // Reset errors
+                    this.addFormError = {
+                        credits: '',
+                        letterGrade: '',
+                        general: ''
+                    };
+
+                    // Validate số tín chỉ
+                    if (!this.newCourse.credits || this.newCourse.credits <= 0) {
+                        this.addFormError.credits = 'Vui lòng nhập số tín chỉ lớn hơn 0';
+                        this.addFormError.general = 'Vui lòng kiểm tra lại thông tin đã nhập';
+                        return;
+                    }
+
+                    // Validate điểm chữ
+                    if (!this.newCourse.letterGrade || this.newCourse.letterGrade === '') {
+                        this.addFormError.letterGrade = 'Vui lòng chọn điểm chữ';
+                        this.addFormError.general = 'Vui lòng kiểm tra lại thông tin đã nhập';
+                        return;
+                    }
+
+                    // Validate tên học phần (không bắt buộc nhưng nên có)
+                    if (!this.newCourse.courseName || this.newCourse.courseName.trim() === '') {
+                        this.addFormError.general = 'Vui lòng nhập tên học phần';
+                        return;
+                    }
+
+                    const gradePoint = this.letterGradeToPoint(this.newCourse.letterGrade);
+
+                    const newSemester = this.newCourse.semester || '';
+                    
+                    this.courses.push({
+                        id: `course-${Date.now()}`,
+                        courseCode: '',
+                        classCode: '',
+                        courseName: this.newCourse.courseName.trim(),
+                        credits: this.newCourse.credits,
+                        score10: null,
+                        letterGrade: this.newCourse.letterGrade,
+                        gradePoint: gradePoint,
+                        semester: newSemester,
+                        active: true
+                    });
+
+                    // Initialize semester nếu chưa có
+                    if (newSemester && this.activeSemesters[newSemester] === undefined) {
+                        this.activeSemesters[newSemester] = true;
+                    }
+
+                    // Reset form
+                    this.newCourse = {
+                        courseName: '',
+                        credits: 0,
+                        letterGrade: '',
+                        semester: ''
+                    };
+                    this.addFormError = {
+                        credits: '',
+                        letterGrade: '',
+                        general: ''
+                    };
+                    this.showAddForm = false;
+                    this.error = '';
+                },
+
+                /**
+                 * Khởi tạo active semesters (tất cả active mặc định)
+                 */
+                initializeActiveSemesters() {
+                    this.uniqueSemesters.forEach(sem => {
+                        if (this.activeSemesters[sem] === undefined) {
+                            this.activeSemesters[sem] = true;
+                        }
+                    });
+                },
+
+                /**
+                 * Mở modal chỉnh sửa môn học
+                 */
+                openEditModal(course) {
+                    this.editingCourse = course;
+                    this.editForm = {
+                        courseName: course.courseName,
+                        credits: course.credits,
+                        score10: course.score10,
+                        letterGrade: course.letterGrade || '',
+                        gradePoint: course.gradePoint
+                    };
+                    this.showEditModal = true;
+                },
+
+                /**
+                 * Đóng modal chỉnh sửa
+                 */
+                closeEditModal() {
+                    this.showEditModal = false;
+                    this.editingCourse = null;
+                    this.editForm = {
+                        courseName: '',
+                        credits: 0,
+                        score10: null,
+                        letterGrade: '',
+                        gradePoint: null
+                    };
+                },
+
+                /**
+                 * Cập nhật điểm từ điểm hệ 10
+                 */
+                updateGradeFromScore10() {
+                    if (this.editForm.score10 !== null && this.editForm.score10 !== '') {
+                        const letterGrade = this.score10ToLetterGrade(this.editForm.score10);
+                        this.editForm.letterGrade = letterGrade || '';
+                        this.editForm.gradePoint = this.letterGradeToPoint(letterGrade);
+                    } else {
+                        this.editForm.letterGrade = '';
+                        this.editForm.gradePoint = null;
+                    }
+                },
+
+                /**
+                 * Cập nhật điểm từ điểm chữ
+                 */
+                updateGradeFromLetter() {
+                    this.editForm.gradePoint = this.letterGradeToPoint(this.editForm.letterGrade);
+                    // Không tự động cập nhật score10 từ letterGrade vì có nhiều giá trị có thể map
+                },
+
+                /**
+                 * Lưu chỉnh sửa môn học
+                 */
+                saveEdit() {
+                    if (!this.editingCourse) return;
+
+                    // Validate
+                    if (!this.editForm.courseName || this.editForm.courseName.trim() === '') {
+                        this.error = 'Tên học phần không được để trống';
+                        return;
+                    }
+
+                    if (this.editForm.credits <= 0) {
+                        this.error = 'Số tín chỉ phải lớn hơn 0';
+                        return;
+                    }
+
+                    // Cập nhật tên môn và số tín chỉ
+                    this.editingCourse.courseName = this.editForm.courseName.trim();
+                    this.editingCourse.credits = this.editForm.credits;
+
+                    // Cập nhật điểm hệ 10
+                    if (this.editForm.score10 !== null && this.editForm.score10 !== '') {
+                        this.editingCourse.score10 = parseFloat(this.editForm.score10);
+                    } else {
+                        this.editingCourse.score10 = null;
+                    }
+
+                    // Cập nhật điểm chữ và điểm hệ 4
+                    if (this.editForm.letterGrade) {
+                        this.editingCourse.letterGrade = this.editForm.letterGrade;
+                        this.editingCourse.gradePoint = this.editForm.gradePoint;
+                    } else {
+                        this.editingCourse.letterGrade = null;
+                        this.editingCourse.gradePoint = null;
+                    }
+
+                    // Nếu có điểm hệ 10 nhưng chưa có điểm chữ, tự động quy đổi
+                    if (this.editingCourse.score10 !== null && !this.editingCourse.letterGrade) {
+                        const letterGrade = this.score10ToLetterGrade(this.editingCourse.score10);
+                        this.editingCourse.letterGrade = letterGrade;
+                        this.editingCourse.gradePoint = this.letterGradeToPoint(letterGrade);
+                    }
+
+                    this.error = '';
+                    this.closeEditModal();
+                },
+
+                /**
+                 * Xóa môn học
+                 */
+                deleteCourse(course) {
+                    if (confirm(`Bạn có chắc chắn muốn xóa môn "${course.courseName}"?`)) {
+                        const index = this.courses.findIndex(c => c.id === course.id);
+                        if (index !== -1) {
+                            this.courses.splice(index, 1);
+                        }
+                    }
+                },
+
+                /**
+                 * Reset toàn bộ dữ liệu
+                 */
+                resetData() {
+                    this.courses = [];
+                    this.filterSemester = '';
+                    this.activeSemesters = {};
+                    this.includeGDTC = false;
+                    this.showAddForm = false;
+                    this.showEditModal = false;
+                    this.editingCourse = null;
+                    this.error = '';
+                    this.newCourse = {
+                        courseName: '',
+                        credits: 0,
+                        letterGrade: '',
+                        semester: ''
+                    };
+                    // Reset file input
+                    const fileInput = document.querySelector('input[type="file"]');
+                    if (fileInput) fileInput.value = '';
+                }
+            };
+        }
+    </script>
+</body>
+</html>
